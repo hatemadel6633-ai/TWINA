@@ -540,28 +540,49 @@ function rPhone(cc,v){let n=rDigits(v);if(n.startsWith('+')){if(!n.startsWith(cc
  return{p:cc+n}}
 const rCopy=l=>l.length?copyText(l.map(x=>rShow(x.phone)).join('\n')):alert('لا توجد أرقام');
 const rItem=(x,i)=>`<article class="fxc"><div class="mt"><b>${i}</b><b dir="ltr" style="color:var(--ink)">${esc(rShow(x.phone))}</b><span class="rtag ${x.res==='ممتاز'?'ok':x.res==='شكوى'?'bad':''}">${esc(x.res)}</span><span>${nTime(x.ts)}</span><span>👤 ${esc(x.by)}</span></div>${x.text?`<div class="tx">${esc(x.text)}</div>`:''}${isEmp()?`<div><button type="button" class="btn d s" onclick="rDel('${x.id}')">حذف</button></div>`:''}</article>`;
+const QK='twina_queue';let rq={};try{rq=JSON.parse(localStorage.getItem(QK)||'{}')||{}}catch(e){}
+const rqSave=()=>{try{localStorage.setItem(QK,JSON.stringify(rq))}catch(e){}};
+function rSt(){const d=iso(new Date());if(!rq[rBr]||rq[rBr].day!==d)rq[rBr]={day:d,cc:'+966',q:[],dr:[]};return rq[rBr]}
+function rEntry(n){const s=rSt(),k=RSIZE-n;return `<form class="panel" onsubmit="rAddAll(event)" autocomplete="off" novalidate><h3 style="text-align:center">أدخل ${k===RSIZE?'العشر أرقام':'باقي الأرقام ('+k+')'}</h3>
+ <select id="rcc" class="cc" style="width:100%;margin-bottom:10px" onchange="rSt().cc=this.value;rqSave()">${codes.map(([t,v])=>`<option value="${v}" ${v===s.cc?'selected':''}>${t}</option>`).join('')}</select>
+ ${Array.from({length:k},(_,i)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="min-width:24px;text-align:center">${n+i+1}</b><input class="rnum" inputmode="tel" enterkeyhint="${i===k-1?'done':'next'}" dir="ltr" style="flex:1;min-width:0" placeholder="05XXXXXXXX" value="${esc(s.dr[i]||'')}" oninput="rDraft()" onpaste="rPaste(event,${i})" onkeydown="rKey(event,${i})"></div>`).join('')}
+ <div id="rer" role="alert" style="color:#a3231f;font-weight:700"></div><button class="btn" type="submit" style="width:100%;margin-top:10px;padding:14px">ابدأ التقييم</button></form>`}
+const rIn=()=>[...document.querySelectorAll('.rnum')];
+function rDraft(){rSt().dr=rIn().map(x=>x.value);rqSave()}
+function rKey(e,i){if(e.key!=='Enter')return;const next=rIn()[i+1];if(next){e.preventDefault();next.focus()}}
+function rPaste(e,i){const p=(e.clipboardData.getData('text')||'').split(/[\n\r,،;]+/).map(x=>x.trim()).filter(Boolean);if(p.length<2)return;e.preventDefault();const f=rIn();p.slice(0,f.length-i).forEach((v,k)=>f[i+k].value=v);rDraft();if(p.length>f.length-i)$('rer').textContent='الأرقام الملصوقة أكثر من الخانات، تمت إضافة أول '+(f.length-i)}
+function rAddAll(e){e.preventDefault();const s=rSt(),cc=$('rcc').value,q=[],f=rIn();
+ for(let i=0;i<f.length;i++){if(!f[i].value.trim())continue;const r=rPhone(cc,f[i].value),num=rToday(rBr).length%RSIZE+i+1;
+  const d=!r.err&&rc.find(x=>x.phone===r.p&&x.day===iso(new Date()));
+  const m=r.err||(d?'متكرر: اتسجل النهارده في فرع '+d.branch:q.includes(r.p)?'متكرر في القائمة':'');
+  if(m){$('rer').textContent='الرقم '+num+': '+m;f[i].focus();return}q.push(r.p)}
+ if(!q.length){$('rer').textContent='اكتب رقم واحد على الأقل';return}
+ s.cc=cc;s.q=q;s.dr=[];rqSave();renderRate();scrollTo(0,0)}
+function rEdit(){const s=rSt();s.dr=s.q.map(rShow);s.q=[];rqSave();renderRate()}
 function renderRate(){const box=$('rbox');if(!isEmp()){box.innerHTML='';return}
  if(!rBr){$('rsub').textContent='اختر الفرع';box.innerHTML='<div class="rbr">'+branches.map((b,i)=>`<button type="button" onclick="rPick(${i})"><b>${b}</b><small>تم اليوم: ${rToday(b).length}</small></button>`).join('')+'</div>';return}
  const l=rToday(rBr),n=l.length%RSIZE;$('rsub').textContent='فرع '+rBr;
  const back='<button type="button" class="btn g s" onclick="rBr=\'\';rDone=false;renderRate()">→ تغيير الفرع</button>';
  if(rDone&&n===0&&l.length){const last=l.slice(-RSIZE);box.innerHTML=`<div class="panel" style="text-align:center"><h3>✅ تم تقييم ${RSIZE} أرقام</h3><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button type="button" class="btn" onclick="rCopyLast()">📋 نسخ الأرقام</button><button type="button" class="btn g" onclick="rDone=false;renderRate()">مجموعة جديدة</button>${back}</div></div>`+last.map((x,i)=>rItem(x,i+1)).join('');return}
  const batch=n?l.slice(-n):[];
- const cc=$('rcc')?$('rcc').value:'+966';
- box.innerHTML=`<div style="margin-bottom:10px">${back}</div><form class="panel" id="rf" onsubmit="rSubmit(event)" autocomplete="off"><h3 style="text-align:center">الرقم ${n+1} من ${RSIZE}</h3><div class="rbar"><i style="width:${n*10}%"></i></div>
- <div class="row" style="margin-top:14px"><select id="rcc" class="cc">${codes.map(([t,v])=>`<option value="${v}" ${v===cc?'selected':''}>${t}</option>`).join('')}</select><input id="rph" inputmode="tel" dir="ltr" placeholder="05XXXXXXXX"></div>
+ const q=rSt().q;
+ box.innerHTML=`<div style="margin-bottom:10px">${back}</div>`+(q.length?`<form class="panel" id="rf" onsubmit="rSubmit(event)" autocomplete="off"><h3 style="text-align:center">الرقم ${n+1} من ${RSIZE}</h3><div class="rbar"><i style="width:${n*10}%"></i></div>
+ <div dir="ltr" style="text-align:center;font-size:28px;font-weight:700;margin:16px 0">${esc(rShow(q[0]))}</div>
  <div id="rer"></div><div class="ropt">${ROPT.map((o,i)=>`<button type="button" onclick="rChoose(${i})">${o}</button>`).join('')}</div>
  <textarea id="rtx" class="hidden" rows="4" placeholder="اكتب محتوى الشكوى"></textarea>
- <button class="btn" type="submit" style="width:100%;margin-top:12px;padding:14px">${n===RSIZE-1?'حفظ وإنهاء':'حفظ والرقم التالي'}</button></form>
+ <button class="btn" type="submit" style="width:100%;margin-top:12px;padding:14px">${q.length===1?'حفظ':'حفظ والرقم التالي'}</button>
+ <button type="button" class="btn g s" style="width:100%;margin-top:8px" onclick="rEdit()">تعديل الأرقام المتبقية (${q.length})</button></form>`:rEntry(n))+`
  ${batch.length?`<div style="margin:14px 0"><button type="button" class="btn g" onclick="rCopyBatch()">📋 نسخ الأرقام التي تم تقييمها (${batch.length})</button></div>`+batch.map((x,i)=>rItem(x,i+1)).reverse().join(''):''}`;rSel=''}
 function rPick(i){rBr=branches[i];rLb=rBr;rDone=false;renderRate();scrollTo(0,0)}
 function rChoose(i){rSel=ROPT[i];document.querySelectorAll('.ropt button').forEach((b,k)=>b.classList.toggle('on',k===i));$('rtx').classList.toggle('hidden',rSel!=='شكوى');$('rer').textContent=''}
 function rCopyBatch(){const l=rToday(rBr),n=l.length%RSIZE;rCopy(n?l.slice(-n):[])}
 function rCopyLast(){rCopy(rToday(rBr).slice(-RSIZE))}
-function rSubmit(e){e.preventDefault();const er=m=>{$('rer').textContent=m};const r=rPhone($('rcc').value,$('rph').value);if(r.err)return er(r.err);
+function rSubmit(e){e.preventDefault();const er=m=>{$('rer').textContent=m};const st=rSt();if(!st.q.length)return;const r={p:st.q[0]};
  const d=rc.find(x=>x.phone===r.p&&x.day===iso(new Date()));if(d)return er('الرقم متكرر: اتسجل النهارده في فرع '+d.branch);
  if(!rSel)return er('اختر نتيجة التقييم');const text=rSel==='شكوى'?$('rtx').value.trim():'';if(rSel==='شكوى'&&!text)return er('اكتب محتوى الشكوى');
  rc.push({id:Date.now()+Math.random().toString(36).slice(2,5),ts:Date.now(),day:iso(new Date()),branch:rBr,phone:r.p,res:rSel,text,by:me()});
  if(!rSave()){rc.pop();return}
+ st.q.shift();rqSave();
  rDone=rToday(rBr).length%RSIZE===0;renderRate();renderLog();twToast('✓ تم الحفظ')}
 function rDel(id){if(isEmp()&&confirm('هل تريد حذف هذا الرقم؟')){rc=rc.filter(x=>x.id!==id);rSave();rDone=false;renderRate();renderLog()}}
 function rLog(i){rLb=branches[i];renderLog()}
