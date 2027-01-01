@@ -514,7 +514,7 @@ footer{background:#fff;border-color:var(--line)}.values{color:#5b7079}.copy{bord
 const EMPLOYEES=['Esraa Ramadan Mahmoud','Nasser Mohamed Ali','Selim Mohamed Salah','Ahmed Abdel-Al','AbdelHady Osama','Hatem Adel Mansour','Mahmoud Nasr','Mohamed Nasr']; // أضف أسماء الموظفين هنا
 const EMP_CODES={'Esraa Ramadan Mahmoud':'1147','Nasser Mohamed Ali':'1140','Selim Mohamed Salah':'1146','Ahmed Abdel-Al':'1139','AbdelHady Osama':'1156','Hatem Adel Mansour':'1158','Mahmoud Nasr':'1157','Mohamed Nasr':'1141'};
 const empLbl=n=>EMP_CODES[n]?n+' - '+EMP_CODES[n]:n;
-const MANAGER='المدير',MGR_PW='0000';
+const MANAGER='المدير',MGR_PW=null;
 try{localStorage.removeItem('twina_users2')}catch(e){}
 const me=()=>sessionStorage.getItem('twina_auth')||'';
 const isMgr=()=>me()===MANAGER;
@@ -764,4 +764,4 @@ function enter(n){sessionStorage.setItem('twina_auth',n);$('lg').classList.add('
 function renderLogin(){$('lsel').innerHTML='<option value="">— اختر اسمك —</option>'+EMPLOYEES.map(n=>`<option value="${esc(n)}">${esc(empLbl(n))}</option>`).join('');$('lmgr').onclick=()=>{$('mgw').classList.remove('hidden');$('mpw').focus()};const tryM=()=>{if($('mpw').value===MGR_PW)enter(MANAGER);else{$('mer').textContent='الرمز غير صحيح';$('mpw').value='';$('mpw').focus()}};$('mok').onclick=tryM;$('mpw').onkeydown=e=>{if(e.key==='Enter')tryM()};$('lemp').onclick=()=>{const v=$('lsel').value;if(!v){alert('اختر اسمك أولاً');return}enter(v)}}
 if(isMgr()||isEmp())$('lg').classList.add('hidden');else{sessionStorage.removeItem('twina_auth');renderLogin()}
 applyRole();go('today');
-</script><script>if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js')</script><style>.bks h3{margin:0 0 14px}.bpin{display:block;width:40px;height:40px;margin:-6px auto 10px;fill:#fff}.fab{background:var(--gold)!important;border-color:var(--gold)!important;color:#241800!important}</style></body></html>
+</script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="cloud.js"></script><script>if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js')</script><style>.bks h3{margin:0 0 14px}.bpin{display:block;width:40px;height:40px;margin:-6px auto 10px;fill:#fff}.fab{background:var(--gold)!important;border-color:var(--gold)!important;color:#241800!important}</style></body></html>
