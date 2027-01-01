@@ -54,14 +54,51 @@ function form(msg){
  document.getElementById('cm').textContent=msg||'';
  document.getElementById('cf').onsubmit=e=>{e.preventDefault();auth.signInWithEmailAndPassword(document.getElementById('ce').value.trim(),document.getElementById('cp').value).catch(()=>form('الإيميل أو كلمة السر غلط، أو مفيش إنترنت'))};
 }
+const mb=document.createElement('button');
+mb.textContent='👥 الموظفين';
+mb.style.cssText='position:fixed;left:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:50;padding:10px 16px;border:0;border-radius:99px;background:#0b6b73;color:#fff;font:inherit;display:none';
+const box=document.createElement('div');
+box.style.cssText='position:fixed;inset:0;z-index:60;overflow:auto;background:#fff;color:#123;padding:24px;display:none';
+box.innerHTML='<button id="sx">✕ إغلاق</button><form id="sf" style="display:grid;gap:10px;margin:16px 0"><b>إضافة موظف</b><input id="sn" placeholder="اسم الموظف" required><input id="se" type="email" placeholder="الإيميل" autocomplete="off" required><input id="sp" type="text" placeholder="كلمة السر (6 حروف على الأقل)" minlength="6" autocomplete="off" required><button id="sb">إضافة</button></form><div id="sl"></div>';
+document.body.append(mb,box);
+const $id=i=>box.querySelector('#'+i);
+async function list(){
+ const el=$id('sl');el.textContent='جاري التحميل…';
+ try{
+  const snap=await db.collection('staff').get();el.textContent='';
+  snap.docs.forEach(d=>{const p=d.data(),row=document.createElement('p');row.textContent=p.name+(p.role==='manager'?' (مدير) ':' ');
+   if(p.role!=='manager'){const b=document.createElement('button');b.textContent='إيقاف';b.onclick=()=>{if(confirm('إيقاف دخول '+p.name+'؟'))d.ref.delete().then(list).catch(fail)};row.append(b)}
+   el.append(row)});
+ }catch(e){el.textContent='تعذر عرض الموظفين: '+e.code}
+}
+mb.onclick=()=>{box.style.display='block';list()};
+$id('sx').onclick=()=>box.style.display='none';
+$id('sf').onsubmit=async e=>{
+ e.preventDefault();$id('sb').disabled=true;
+ /* second app instance, so the manager stays signed in */
+ const other=firebase.apps.find(a=>a.name==='add')||firebase.initializeApp(firebase.app().options,'add');
+ let u;
+ try{
+  await other.auth().setPersistence('none');
+  u=(await other.auth().createUserWithEmailAndPassword($id('se').value.trim(),$id('sp').value)).user;
+  await db.collection('staff').doc(u.uid).set({name:$id('sn').value.trim(),role:'employee'});
+  alert('تم إضافة الموظف');e.target.reset();list();
+ }catch(err){
+  if(u)await u.delete().catch(()=>{});
+  alert(err.code==='auth/email-already-in-use'?'الإيميل ده مستخدم قبل كده':'تعذرت الإضافة: '+err.code);
+ }
+ await other.auth().signOut().catch(()=>{});$id('sb').disabled=false;
+};
 let denied='';
 auth.onAuthStateChanged(async u=>{
- subs.forEach(f=>f());subs=[];stores.forEach(s=>s.known=null);
+ mb.style.display=box.style.display='none';subs.forEach(f=>f());subs=[];stores.forEach(s=>s.known=null);
  if(!u){sessionStorage.removeItem('twina_auth');form(denied);denied='';return}
  try{
   const p=(await db.collection('staff').doc(u.uid).get()).data();
   if(!p){denied='الحساب ده مش مضاف في الموظفين';return auth.signOut()}
+  if(p.role!=='manager'&&!EMPLOYEES.includes(p.name))EMPLOYEES.push(p.name);
   enter(p.role==='manager'?MANAGER:p.name);listen();
+  if(p.role==='manager'){mb.style.display='block';db.collection('staff').get().then(q=>{q.forEach(d=>{const x=d.data();if(x.role!=='manager'&&!EMPLOYEES.includes(x.name))EMPLOYEES.push(x.name)});render()}).catch(()=>{})}
  }catch(e){form('تعذر التحقق من الحساب: '+e.code)}
 });
 window.logout=()=>auth.signOut().then(()=>{sessionStorage.removeItem('twina_auth');location.reload()});
