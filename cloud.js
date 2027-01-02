@@ -104,6 +104,7 @@ let stop=null,myName='';
 function closeChat(){if(stop)stop();stop=null;chat.style.display='none'}
 const send=m=>db.collection('messages').add({uid:auth.currentUser.uid,name:myName,ts:Date.now(),...m}).catch(fail);
 cb.onclick=()=>{
+ cb.textContent='💬';
  chat.style.display='flex';const el=ch('cl');el.textContent='';
  stop=db.collection('messages').orderBy('ts','desc').limit(50).onSnapshot(q=>{
   el.textContent='';
@@ -128,15 +129,56 @@ ch('ci').onchange=e=>{
   if(img.length>700000)return alert('الصورة كبيرة جداً');send({img})};
  i.onerror=()=>alert('تعذر قراءة الصورة');i.src=url;
 };
+let ac,alerts=[];
+/* browsers allow sound and permission prompts only after a tap */
+document.addEventListener('click',()=>{
+ const A=window.AudioContext||window.webkitAudioContext;
+ if(A){ac=ac||new A();ac.resume()}
+ if(window.Notification&&Notification.permission==='default')Notification.requestPermission();
+});
+/* the app's bell list was per device, so remote events are added to it here */
+function bell(title,body,extra){
+ notifs.unshift({id:'r'+Date.now()+Math.random().toString(36).slice(2,6),ts:Date.now(),title,body,read:false,...extra});
+ nPersist();updBadge();renderNotif();
+ const t=document.createElement('div');t.textContent=title+' — '+body;
+ t.style.cssText='position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:12px;right:12px;z-index:99;padding:14px;border-radius:12px;background:#0b6b73;color:#fff;text-align:center';
+ document.body.append(t);setTimeout(()=>t.remove(),6000);
+ notify(title,body);
+}
+function notify(title,body){
+ if(ac){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.35)}
+ if(navigator.vibrate)navigator.vibrate(200);
+ if(!window.Notification||Notification.permission!=='granted')return;
+ const opt={body,icon:'icon-192.png'};
+ if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(title,opt)).catch(()=>{});
+ else try{new Notification(title,opt)}catch(e){}
+}
+function watch(q,time,show){
+ const since=Date.now()-600000,seen=new Set();let first=true;
+ return q.onSnapshot(s=>{
+  s.docChanges().forEach(x=>{const d=x.doc,fresh=x.type==='added'&&!seen.has(d.id);seen.add(d.id);
+   if(first||d.metadata.hasPendingWrites)return;
+   if(fresh&&time(d)>since)show(d.data(),'new');
+   else if(x.type==='modified'&&show.length>1)show(d.data(),'edit');
+  });
+  first=false;
+ },()=>{});
+}
+function startAlerts(){
+ alerts=[
+  watch(db.collection('messages').orderBy('ts','desc').limit(5),d=>d.data().ts,m=>{if(m.uid===auth.currentUser.uid)return;if(chat.style.display==='none'){cb.textContent='🔴';bell('رسالة من '+m.name,m.text||'📷 صورة')}}),
+  watch(db.collection('bookings'),d=>Number(d.id),(b,act)=>{const n=nText(b,b.deleted?'del':act);bell(n.title,n.body,{cls:n.cls,bid:b.id})})
+ ];
+}
 let denied='';
 auth.onAuthStateChanged(async u=>{
- mb.style.display=box.style.display='none';closeChat();cb.style.display='none';subs.forEach(f=>f());subs=[];stores.forEach(s=>s.known=null);
+ mb.style.display=box.style.display='none';closeChat();cb.style.display='none';alerts.forEach(f=>f());alerts=[];subs.forEach(f=>f());subs=[];stores.forEach(s=>s.known=null);
  if(!u){sessionStorage.removeItem('twina_auth');form(denied);denied='';return}
  try{
   const p=(await db.collection('staff').doc(u.uid).get()).data();
   if(!p){denied='الحساب ده مش مضاف في الموظفين';return auth.signOut()}
   if(p.role!=='manager'&&!EMPLOYEES.includes(p.name))EMPLOYEES.push(p.name);
-  enter(p.role==='manager'?MANAGER:p.name);listen();myName=p.name;cb.style.display='block';
+  enter(p.role==='manager'?MANAGER:p.name);listen();myName=p.name;cb.style.display='block';startAlerts();
   const f=document.getElementById('fabs');if(f&&!f.classList.contains('hidden')){cb.style.position='static';f.prepend(cb)}
   if(p.role==='manager'){mb.style.display='block';db.collection('staff').get().then(q=>{q.forEach(d=>{const x=d.data();if(x.role!=='manager'&&!EMPLOYEES.includes(x.name))EMPLOYEES.push(x.name)});render()}).catch(()=>{})}
  }catch(e){form('تعذر التحقق من الحساب: '+e.code)}
