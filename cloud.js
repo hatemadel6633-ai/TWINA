@@ -92,8 +92,8 @@ $id('sf').onsubmit=async e=>{
  await other.auth().signOut().catch(()=>{});$id('sb').disabled=false;
 };
 const cb=document.createElement('button');
-cb.textContent='💬 الشات';
-cb.style.cssText=mb.style.cssText+';bottom:calc(136px + env(safe-area-inset-bottom,0px))';
+cb.textContent='💬';cb.title='الشات';cb.setAttribute('aria-label','الشات');
+cb.style.cssText='position:fixed;left:20px;bottom:calc(136px + env(safe-area-inset-bottom,0px));z-index:50;width:56px;height:56px;flex:none;padding:0;border:2px solid #0b6b73;border-radius:50%;background:#fff;font-size:28px;line-height:1;cursor:pointer;display:none';
 const chat=document.createElement('div');
 chat.style.cssText='position:fixed;inset:0;z-index:60;background:#fff;color:#123;display:none;flex-direction:column;padding:12px';
 chat.innerHTML='<button id="cx">✕ إغلاق</button><div id="cl" style="flex:1;overflow:auto;margin:10px 0"></div><div id="em" style="display:flex;flex-wrap:wrap;gap:4px"></div><form id="cs" style="display:flex;gap:6px;margin-top:6px"><label style="font-size:26px">📷<input id="ci" type="file" accept="image/*" hidden></label><input id="ct" placeholder="اكتب رسالة" maxlength="500" autocomplete="off" style="flex:1;min-width:0"><button>إرسال</button></form>';
@@ -137,6 +137,7 @@ auth.onAuthStateChanged(async u=>{
   if(!p){denied='الحساب ده مش مضاف في الموظفين';return auth.signOut()}
   if(p.role!=='manager'&&!EMPLOYEES.includes(p.name))EMPLOYEES.push(p.name);
   enter(p.role==='manager'?MANAGER:p.name);listen();myName=p.name;cb.style.display='block';
+  const f=document.getElementById('fabs');if(f&&!f.classList.contains('hidden')){cb.style.position='static';f.prepend(cb)}
   if(p.role==='manager'){mb.style.display='block';db.collection('staff').get().then(q=>{q.forEach(d=>{const x=d.data();if(x.role!=='manager'&&!EMPLOYEES.includes(x.name))EMPLOYEES.push(x.name)});render()}).catch(()=>{})}
  }catch(e){form('تعذر التحقق من الحساب: '+e.code)}
 });
