@@ -1,5 +1,6 @@
 (()=>{
 const lg=document.getElementById('lg');
+const face=lg.querySelector('.face'),co=lg.querySelector('.co');
 if(!window.firebase){if(!me())lg.innerHTML='<p style="padding:24px;text-align:center">محتاج إنترنت لتسجيل الدخول</p>';return}
 firebase.initializeApp({apiKey:"AIzaSyAGunK_qaKBvScxxIJxvIq1QmHTzKf75rk",authDomain:"twina-restaurant.firebaseapp.com",projectId:"twina-restaurant",appId:"1:996828034960:web:d87b72d3b92a8d9a51a515"});
 const auth=firebase.auth(),db=firebase.firestore();
@@ -50,7 +51,8 @@ function listen(){
 }
 function form(msg){
  lg.classList.remove('hidden');
- lg.innerHTML='<form id="cf" style="display:grid;gap:10px;width:min(320px,90%);margin:auto;padding:24px;background:#fff;color:#123;border-radius:16px"><b style="text-align:center">تسجيل الدخول</b><input id="ce" type="email" placeholder="الإيميل" autocomplete="username" required><input id="cp" type="password" placeholder="كلمة السر" autocomplete="current-password" required><button class="btn">دخول</button><div id="cm" style="color:#b00;text-align:center"></div></form>';
+ lg.innerHTML='<div class="lbox"><form id="cf" style="display:grid;gap:10px"><input id="ce" type="email" placeholder="الإيميل" autocomplete="username" required><input id="cp" type="password" placeholder="كلمة السر" autocomplete="current-password" required><button class="le">تسجيل الدخول</button><div id="cm" style="color:#b00;text-align:center"></div></form></div>';
+ const card=lg.firstChild;if(face)card.prepend(face);if(co)card.append(co);
  document.getElementById('cm').textContent=msg||'';
  document.getElementById('cf').onsubmit=e=>{e.preventDefault();auth.signInWithEmailAndPassword(document.getElementById('ce').value.trim(),document.getElementById('cp').value).catch(()=>form('الإيميل أو كلمة السر غلط، أو مفيش إنترنت'))};
 }
@@ -89,15 +91,83 @@ $id('sf').onsubmit=async e=>{
  }
  await other.auth().signOut().catch(()=>{});$id('sb').disabled=false;
 };
+const cb=document.createElement('button');
+cb.textContent='💬';cb.title='الشات';cb.setAttribute('aria-label','الشات');
+cb.style.cssText='position:fixed;left:20px;bottom:calc(136px + env(safe-area-inset-bottom,0px));z-index:50;width:56px;height:56px;flex:none;padding:0;border:2px solid #0b6b73;border-radius:50%;background:#fff;font-size:28px;line-height:1;cursor:pointer;display:none';
+const chat=document.createElement('div');
+chat.style.cssText='position:fixed;inset:0;z-index:60;background:#fff;color:#123;display:none;flex-direction:column;padding:12px';
+chat.innerHTML='<button id="cx">✕ إغلاق</button><div id="cl" style="flex:1;overflow:auto;margin:10px 0"></div><div id="em" style="display:flex;flex-wrap:wrap;gap:4px"></div><form id="cs" style="display:flex;gap:6px;margin-top:6px"><label style="font-size:26px">📷<input id="ci" type="file" accept="image/*" hidden></label><input id="ct" placeholder="اكتب رسالة" maxlength="500" autocomplete="off" style="flex:1;min-width:0"><button>إرسال</button></form>';
+document.body.append(cb,chat);
+const ch=i=>chat.querySelector('#'+i);
+['😀','😂','😍','👍','🙏','❤️','🔥','✅','🎉','😢'].forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x;b.onclick=()=>ch('ct').value+=x;ch('em').append(b)});
+let stop=null,myName='';
+function closeChat(){if(stop)stop();stop=null;chat.style.display='none'}
+const send=m=>db.collection('messages').add({uid:auth.currentUser.uid,name:myName,ts:Date.now(),...m}).catch(fail);
+cb.onclick=()=>{
+ cb.textContent='💬';
+ chat.style.display='flex';const el=ch('cl');el.textContent='';
+ stop=db.collection('messages').orderBy('ts','desc').limit(50).onSnapshot(q=>{
+  el.textContent='';
+  q.docs.slice().reverse().forEach(d=>{const m=d.data(),p=document.createElement('div'),h=document.createElement('small'),t=document.createElement('div');
+   p.style.margin='10px 0';
+   h.textContent=m.name+' · '+new Date(m.ts).toLocaleString('ar-EG',{hour:'numeric',minute:'2-digit',day:'numeric',month:'numeric'});
+   t.textContent=m.text||'';p.append(h,t);
+   if(String(m.img||'').startsWith('data:image/')){const i=new Image();i.src=m.img;i.style.cssText='max-width:80%;border-radius:10px';i.onload=()=>el.scrollTop=el.scrollHeight;p.append(i)}
+   el.append(p)});
+  el.scrollTop=el.scrollHeight;
+ },e=>el.textContent='تعذر فتح الشات: '+e.code);
+};
+ch('cx').onclick=closeChat;
+ch('cs').onsubmit=e=>{e.preventDefault();const text=ch('ct').value.trim();if(!text)return;ch('ct').value='';send({text})};
+/* photos are shrunk and stored inside the message, so no paid Storage is needed */
+ch('ci').onchange=e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ const i=new Image(),url=URL.createObjectURL(f);
+ i.onload=()=>{const k=Math.min(1,800/Math.max(i.width,i.height)),v=document.createElement('canvas');v.width=i.width*k;v.height=i.height*k;
+  v.getContext('2d').drawImage(i,0,0,v.width,v.height);URL.revokeObjectURL(url);
+  const img=v.toDataURL('image/jpeg',.6);
+  if(img.length>700000)return alert('الصورة كبيرة جداً');send({img})};
+ i.onerror=()=>alert('تعذر قراءة الصورة');i.src=url;
+};
+let ac,alerts=[];
+/* browsers allow sound and permission prompts only after a tap */
+document.addEventListener('click',()=>{
+ const A=window.AudioContext||window.webkitAudioContext;
+ if(A){ac=ac||new A();ac.resume()}
+ if(window.Notification&&Notification.permission==='default')Notification.requestPermission();
+});
+function notify(title,body){
+ if(ac){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.35)}
+ if(navigator.vibrate)navigator.vibrate(200);
+ if(!window.Notification||Notification.permission!=='granted')return;
+ const opt={body,icon:'icon-192.png'};
+ if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(title,opt)).catch(()=>{});
+ else try{new Notification(title,opt)}catch(e){}
+}
+function watch(q,time,show){
+ const since=Date.now()-600000,seen=new Set();let first=true;
+ return q.onSnapshot(s=>{
+  s.docChanges().forEach(x=>{const d=x.doc;if(x.type!=='added'||seen.has(d.id))return;seen.add(d.id);
+   if(!first&&!d.metadata.hasPendingWrites&&time(d)>since)show(d.data())});
+  first=false;
+ },()=>{});
+}
+function startAlerts(){
+ alerts=[
+  watch(db.collection('messages').orderBy('ts','desc').limit(5),d=>d.data().ts,m=>{if(m.uid===auth.currentUser.uid)return;if(chat.style.display==='none')cb.textContent='🔴';notify('رسالة من '+m.name,m.text||'📷 صورة')}),
+  watch(db.collection('bookings'),d=>Number(d.id),b=>notify('حجز جديد',(b.name||'')+' - '+(b.branch||'')))
+ ];
+}
 let denied='';
 auth.onAuthStateChanged(async u=>{
- mb.style.display=box.style.display='none';subs.forEach(f=>f());subs=[];stores.forEach(s=>s.known=null);
+ mb.style.display=box.style.display='none';closeChat();cb.style.display='none';alerts.forEach(f=>f());alerts=[];subs.forEach(f=>f());subs=[];stores.forEach(s=>s.known=null);
  if(!u){sessionStorage.removeItem('twina_auth');form(denied);denied='';return}
  try{
   const p=(await db.collection('staff').doc(u.uid).get()).data();
   if(!p){denied='الحساب ده مش مضاف في الموظفين';return auth.signOut()}
   if(p.role!=='manager'&&!EMPLOYEES.includes(p.name))EMPLOYEES.push(p.name);
-  enter(p.role==='manager'?MANAGER:p.name);listen();
+  enter(p.role==='manager'?MANAGER:p.name);listen();myName=p.name;cb.style.display='block';startAlerts();
+  const f=document.getElementById('fabs');if(f&&!f.classList.contains('hidden')){cb.style.position='static';f.prepend(cb)}
   if(p.role==='manager'){mb.style.display='block';db.collection('staff').get().then(q=>{q.forEach(d=>{const x=d.data();if(x.role!=='manager'&&!EMPLOYEES.includes(x.name))EMPLOYEES.push(x.name)});render()}).catch(()=>{})}
  }catch(e){form('تعذر التحقق من الحساب: '+e.code)}
 });
