@@ -676,20 +676,22 @@ function rPhone(cc,v){let n=rDigits(v);if(n.startsWith('+')){if(!n.startsWith(cc
  const ok=cc==='+966'?/^5\d{8}$/:cc==='+20'?/^1\d{9}$/:/^\d{7,12}$/;
  if(!ok.test(n))return{err:cc==='+966'?'الرقم غير صحيح أو ناقص: لازم 10 أرقام تبدأ بـ 05':cc==='+20'?'الرقم غير صحيح أو ناقص: لازم 11 رقم تبدأ بـ 01':'الرقم غير صحيح أو ناقص'};
  return{p:cc+n}}
-const rCopy=l=>l.length?copyText(l.map(x=>rShow(x.phone)).join('\n')):alert('لا توجد أرقام');
+const rCopy=l=>l.length?copyText(l.map(x=>rShow(x.phone)+' - '+x.res+(x.text?': '+x.text.replace(/\s+/g,' '):'')).join('\n')):alert('لا توجد أرقام');
 const rItem=(x,i)=>`<article class="fxc"><div class="mt"><b>${i}</b><b dir="ltr" style="color:var(--ink)">${esc(rShow(x.phone))}</b><span class="rtag ${x.res==='ممتاز'?'ok':x.res==='شكوى'?'bad':''}">${esc(x.res)}</span><span>${nTime(x.ts)}</span><span>👤 ${esc(x.by)}</span></div>${x.text?`<div class="tx">${esc(x.text)}</div>`:''}${isEmp()?`<div><button type="button" class="btn d s" onclick="rDel('${x.id}')">حذف</button></div>`:''}</article>`;
 const QK='twina_queue';let rq={};try{rq=JSON.parse(localStorage.getItem(QK)||'{}')||{}}catch(e){}
 const rqSave=()=>{try{localStorage.setItem(QK,JSON.stringify(rq))}catch(e){}};
 function rSt(){const d=iso(new Date());if(!rq[rBr]||rq[rBr].day!==d)rq[rBr]={day:d,cc:'+966',q:[],dr:[]};return rq[rBr]}
 function rEntry(n){const s=rSt(),k=RSIZE-n;return `<form class="panel" onsubmit="rAddAll(event)" autocomplete="off" novalidate><h3 style="text-align:center">أدخل ${k===RSIZE?'العشر أرقام':'باقي الأرقام ('+k+')'}</h3>
  <select id="rcc" class="cc" style="width:100%;margin-bottom:10px" onchange="rSt().cc=this.value;rqSave()">${codes.map(([t,v])=>`<option value="${v}" ${v===s.cc?'selected':''}>${t}</option>`).join('')}</select>
- ${Array.from({length:k},(_,i)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="min-width:24px;text-align:center">${n+i+1}</b><input class="rnum" inputmode="tel" enterkeyhint="${i===k-1?'done':'next'}" dir="ltr" style="flex:1;min-width:0" placeholder="05XXXXXXXX" value="${esc(s.dr[i]||'')}" oninput="rDraft()" onpaste="rPaste(event,${i})" onkeydown="rKey(event,${i})"></div>`).join('')}
+ <textarea class="rnum" rows="${k+1}" inputmode="tel" dir="ltr" style="width:100%;box-sizing:border-box;font:inherit;padding:10px" placeholder="05XXXXXXXX&#10;05XXXXXXXX" oninput="rDraft()">${esc(s.dr.join('\n'))}</textarea>
+ <small>الصق الأرقام كلها هنا، كل رقم في سطر</small>
  <div id="rer" role="alert" style="color:#a3231f;font-weight:700"></div><button class="btn" type="submit" style="width:100%;margin-top:10px;padding:14px">ابدأ التقييم</button></form>`}
 const rIn=()=>[...document.querySelectorAll('.rnum')];
 function rDraft(){rSt().dr=rIn().map(x=>x.value);rqSave()}
 function rKey(e,i){if(e.key!=='Enter')return;const next=rIn()[i+1];if(next){e.preventDefault();next.focus()}}
 function rPaste(e,i){const p=(e.clipboardData.getData('text')||'').split(/[\n\r,،;]+/).map(x=>x.trim()).filter(Boolean);if(p.length<2)return;e.preventDefault();const f=rIn();p.slice(0,f.length-i).forEach((v,k)=>f[i+k].value=v);rDraft();if(p.length>f.length-i)$('rer').textContent='الأرقام الملصوقة أكثر من الخانات، تمت إضافة أول '+(f.length-i)}
-function rAddAll(e){e.preventDefault();const s=rSt(),cc=$('rcc').value,q=[],f=rIn();
+function rAddAll(e){e.preventDefault();const s=rSt(),cc=$('rcc').value,q=[],f=rIn()[0].value.split(/[\n\r,،;]+/).filter(x=>x.trim()).map(value=>({value,focus:()=>rIn()[0].focus()}));
+ if(f.length>RSIZE-rToday(rBr).length%RSIZE){$('rer').textContent='العدد أكبر من المطلوب: '+(RSIZE-rToday(rBr).length%RSIZE);return}
  for(let i=0;i<f.length;i++){if(!f[i].value.trim())continue;const r=rPhone(cc,f[i].value),num=rToday(rBr).length%RSIZE+i+1;
   const d=!r.err&&rc.find(x=>x.phone===r.p&&x.day===iso(new Date()));
   const m=r.err||(d?'متكرر: اتسجل النهارده في فرع '+d.branch:q.includes(r.p)?'متكرر في القائمة':'');

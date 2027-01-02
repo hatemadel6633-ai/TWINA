@@ -1,0 +1,108 @@
+(()=>{
+const lg=document.getElementById('lg');
+const face=lg.querySelector('.face'),co=lg.querySelector('.co');
+if(!window.firebase){if(!me())lg.innerHTML='<p style="padding:24px;text-align:center">محتاج إنترنت لتسجيل الدخول</p>';return}
+firebase.initializeApp({apiKey:"AIzaSyAGunK_qaKBvScxxIJxvIq1QmHTzKf75rk",authDomain:"twina-restaurant.firebaseapp.com",projectId:"twina-restaurant",appId:"1:996828034960:web:d87b72d3b92a8d9a51a515"});
+const auth=firebase.auth(),db=firebase.firestore();
+db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+const clean=o=>JSON.parse(JSON.stringify(o));
+const fail=e=>alert('تعذر الحفظ على السحابة: '+(e.code||e.message));
+const newest=(a,b)=>String(b.id).localeCompare(String(a.id));
+const stores=[
+ {col:'bookings',get:()=>data,set:a=>data=a.sort(newest),name:'persist'},
+ {col:'feedback',kind:'c',get:()=>fx.c,set:a=>fx.c=a.sort(newest),name:'fxPersist'},
+ {col:'feedback',kind:'q',get:()=>fx.q,set:a=>fx.q=a.sort(newest),name:'fxPersist'},
+ {col:'calls',get:()=>rc,set:a=>rc=a.sort((x,y)=>x.ts-y.ts),name:'rSave'}
+];
+const localSave={persist,fxPersist,rSave};
+const saveLocal=s=>localSave[s.name](s.kind);
+const ref=(s,id)=>db.collection(s.col).doc(String(id));
+const doc=(s,x)=>clean(s.kind?{...x,kind:s.kind}:x);
+function push(s){
+ if(!s.known)return;
+ const now=new Map(s.get().map(x=>[String(x.id),JSON.stringify(doc(s,x))]));
+ now.forEach((j,id)=>{if(s.known.get(id)!==j)ref(s,id).set(JSON.parse(j)).catch(fail)});
+ s.known.forEach((j,id)=>{if(!now.has(id))ref(s,id).set({deleted:true,deletedBy:me()},{merge:true}).catch(fail)});
+ s.known=now;
+}
+window.persist=()=>{localSave.persist();push(stores[0])};
+window.fxPersist=t=>{localSave.fxPersist(t);push(stores[t==='c'?1:2])};
+window.rSave=()=>{const ok=localSave.rSave();push(stores[3]);return ok};
+let subs=[];
+function listen(){
+ subs=stores.map(s=>{
+  let q=db.collection(s.col);if(s.kind)q=q.where('kind','==',s.kind);
+  return q.onSnapshot({includeMetadataChanges:true},snap=>{
+   if(!s.known&&snap.metadata.fromCache)return;
+   const all=new Map(snap.docs.map(d=>[d.id,d.data()]));
+   const live=new Map([...all].filter(([,v])=>!v.deleted));
+   let upload=[];
+   if(!s.known){ /* first sync: move this device's old records to the cloud */
+    upload=s.get().filter(x=>{const r=all.get(String(x.id));return !r||(!r.deleted&&String(x.updated||'')>String(r.updated||''))});
+    upload.forEach(x=>live.set(String(x.id),doc(s,x)));
+   }
+   s.known=new Map([...live].map(([id,v])=>[id,JSON.stringify(v)]));
+   upload.forEach(x=>ref(s,x.id).set(doc(s,x)).catch(fail));
+   s.set([...live.values()].map(v=>({...v})));
+   if(s.col==='bookings')data.forEach(x=>{const m=String(x.bookingNo||'').match(/^TW-(\d+)$/i);if(m)seq=Math.max(seq,+m[1]+1)});
+   saveLocal(s);render();
+  },e=>alert('تعذر قراءة البيانات: '+e.code));
+ });
+}
+function form(msg){
+ lg.classList.remove('hidden');
+ lg.innerHTML='<div class="lbox"><form id="cf" style="display:grid;gap:10px"><input id="ce" type="email" placeholder="الإيميل" autocomplete="username" required><input id="cp" type="password" placeholder="كلمة السر" autocomplete="current-password" required><button class="le">تسجيل الدخول</button><div id="cm" style="color:#b00;text-align:center"></div></form></div>';
+ const card=lg.firstChild;if(face)card.prepend(face);if(co)card.append(co);
+ document.getElementById('cm').textContent=msg||'';
+ document.getElementById('cf').onsubmit=e=>{e.preventDefault();auth.signInWithEmailAndPassword(document.getElementById('ce').value.trim(),document.getElementById('cp').value).catch(()=>form('الإيميل أو كلمة السر غلط، أو مفيش إنترنت'))};
+}
+const mb=document.createElement('button');
+mb.textContent='👥 الموظفين';
+mb.style.cssText='position:fixed;left:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:50;padding:10px 16px;border:0;border-radius:99px;background:#0b6b73;color:#fff;font:inherit;display:none';
+const box=document.createElement('div');
+box.style.cssText='position:fixed;inset:0;z-index:60;overflow:auto;background:#fff;color:#123;padding:24px;display:none';
+box.innerHTML='<button id="sx">✕ إغلاق</button><form id="sf" style="display:grid;gap:10px;margin:16px 0"><b>إضافة موظف</b><input id="sn" placeholder="اسم الموظف" required><input id="se" type="email" placeholder="الإيميل" autocomplete="off" required><input id="sp" type="text" placeholder="كلمة السر (6 حروف على الأقل)" minlength="6" autocomplete="off" required><button id="sb">إضافة</button></form><div id="sl"></div>';
+document.body.append(mb,box);
+const $id=i=>box.querySelector('#'+i);
+async function list(){
+ const el=$id('sl');el.textContent='جاري التحميل…';
+ try{
+  const snap=await db.collection('staff').get();el.textContent='';
+  snap.docs.forEach(d=>{const p=d.data(),row=document.createElement('p');row.textContent=p.name+(p.role==='manager'?' (مدير) ':' ');
+   if(p.role!=='manager'){const b=document.createElement('button');b.textContent='إيقاف';b.onclick=()=>{if(confirm('إيقاف دخول '+p.name+'؟'))d.ref.delete().then(list).catch(fail)};row.append(b)}
+   el.append(row)});
+ }catch(e){el.textContent='تعذر عرض الموظفين: '+e.code}
+}
+mb.onclick=()=>{box.style.display='block';list()};
+$id('sx').onclick=()=>box.style.display='none';
+$id('sf').onsubmit=async e=>{
+ e.preventDefault();$id('sb').disabled=true;
+ /* second app instance, so the manager stays signed in */
+ const other=firebase.apps.find(a=>a.name==='add')||firebase.initializeApp(firebase.app().options,'add');
+ let u;
+ try{
+  await other.auth().setPersistence('none');
+  u=(await other.auth().createUserWithEmailAndPassword($id('se').value.trim(),$id('sp').value)).user;
+  await db.collection('staff').doc(u.uid).set({name:$id('sn').value.trim(),role:'employee'});
+  alert('تم إضافة الموظف');e.target.reset();list();
+ }catch(err){
+  if(u)await u.delete().catch(()=>{});
+  alert(err.code==='auth/email-already-in-use'?'الإيميل ده مستخدم قبل كده':'تعذرت الإضافة: '+err.code);
+ }
+ await other.auth().signOut().catch(()=>{});$id('sb').disabled=false;
+};
+let denied='';
+auth.onAuthStateChanged(async u=>{
+ mb.style.display=box.style.display='none';subs.forEach(f=>f());subs=[];stores.forEach(s=>s.known=null);
+ if(!u){sessionStorage.removeItem('twina_auth');form(denied);denied='';return}
+ try{
+  const p=(await db.collection('staff').doc(u.uid).get()).data();
+  if(!p){denied='الحساب ده مش مضاف في الموظفين';return auth.signOut()}
+  if(p.role!=='manager'&&!EMPLOYEES.includes(p.name))EMPLOYEES.push(p.name);
+  enter(p.role==='manager'?MANAGER:p.name);listen();
+  if(p.role==='manager'){mb.style.display='block';db.collection('staff').get().then(q=>{q.forEach(d=>{const x=d.data();if(x.role!=='manager'&&!EMPLOYEES.includes(x.name))EMPLOYEES.push(x.name)});render()}).catch(()=>{})}
+ }catch(e){form('تعذر التحقق من الحساب: '+e.code)}
+});
+window.logout=()=>auth.signOut().then(()=>{sessionStorage.removeItem('twina_auth');location.reload()});
+if(!me())form();
+})();
